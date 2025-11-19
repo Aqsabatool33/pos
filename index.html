@@ -1,0 +1,343 @@
+<!--
+Post App - Single-file HTML/CSS/JS
+Features:
+- Navbar with title "Post App".
+- Create posts with text and choose a wallpaper for each post.
+- Edit and delete posts.
+- Change page (global) wallpaper from options.
+- Posts and global wallpaper persist using localStorage.
+
+How to use:
+1. Save this file as `post-app.html`.
+2. Open in any modern browser (Chrome/Firefox/Edge).
+3. Type a post, choose a wallpaper, and click "Add Post".
+4. Use Edit/Delete buttons on each post. Use "Set as page wallpaper" to change the whole page background.
+
+This file is intentionally commented and verbose for learning.
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Post App</title>
+  <style>
+    :root{
+      --accent: #4a76ff;
+      --muted: #6b7280;
+      --card-radius: 14px;
+      --max-width: 900px;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing: border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      background: linear-gradient(135deg,#f8fafc,#eef2ff);
+      display:flex;
+      justify-content:center;
+      padding:20px;
+      color:#111827;
+    }
+    .app{
+      width:100%;
+      max-width:var(--max-width);
+    }
+    /* Navbar */
+    .navbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:12px 16px;
+      border-radius:12px;
+      background:rgba(255,255,255,0.9);
+      box-shadow:0 6px 18px rgba(16,24,40,0.06);
+      margin-bottom:18px;
+      gap:12px;
+    }
+    .brand{
+      display:flex;align-items:center;gap:12px;font-weight:600;font-size:18px;
+    }
+    .brand .logo{width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#9b65ff);display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+
+    /* Controls */
+    .controls{
+      display:grid;grid-template-columns:1fr 320px;gap:16px;margin-bottom:18px;align-items:start;
+    }
+    .card{
+      background:rgba(255,255,255,0.9);
+      border-radius:var(--card-radius);
+      padding:14px;
+      box-shadow:0 6px 14px rgba(16,24,40,0.05);
+    }
+    .field{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+    textarea{resize:vertical;min-height:90px;padding:10px;border-radius:8px;border:1px solid #e5e7eb;font-size:14px}
+    select,input[type=file]{padding:10px;border-radius:8px;border:1px solid #e5e7eb}
+    button{background:var(--accent);color:white;border:none;padding:10px 12px;border-radius:10px;cursor:pointer}
+    button.secondary{background:transparent;color:var(--accent);border:1px solid rgba(74,118,255,0.18)}
+    .wallpaper-options{display:flex;gap:8px;flex-wrap:wrap}
+    .wp-item{width:70px;height:48px;border-radius:8px;overflow:hidden;cursor:pointer;border:2px solid transparent;flex-shrink:0}
+    .wp-item.selected{border-color:var(--accent)}
+    .wp-item img{width:100%;height:100%;object-fit:cover;display:block}
+
+    /* Posts list */
+    .posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+    .post-card{
+      position:relative;overflow:hidden;border-radius:12px;min-height:120px;color:white;padding:12px;display:flex;flex-direction:column;justify-content:space-between;
+      box-shadow:0 6px 16px rgba(2,6,23,0.12);
+    }
+    .post-text{background:rgba(0,0,0,0.24);backdrop-filter:blur(3px);padding:8px;border-radius:8px}
+    .post-actions{display:flex;gap:8px;align-items:center}
+    .post-actions button{padding:8px 10px;border-radius:8px;font-size:13px}
+    .muted{color:var(--muted);font-size:13px}
+
+    /* Responsive */
+    @media (max-width:880px){
+      .controls{grid-template-columns:1fr}
+      .navbar{flex-direction:column;align-items:flex-start;gap:8px}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="navbar">
+      <div class="brand">
+        <div class="logo">PA</div>
+        <div>
+          <div>Post App</div>
+          <div class="muted" style="font-size:12px">Type posts, choose wallpaper, edit or delete.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <div class="muted">Saved posts: <span id="count">0</span></div>
+        <button id="clearAll" class="secondary">Clear All</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="card">
+        <div class="field">
+          <label><strong>Write your post</strong></label>
+          <textarea id="postText" placeholder="Type something... (max 500 chars)" maxlength="500"></textarea>
+        </div>
+        <div class="field">
+          <label><strong>Pick a wallpaper for this post</strong></label>
+          <div class="wallpaper-options" id="postWpOptions"></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:6px">
+          <button id="addPostBtn">Add Post</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <div><strong>Page wallpaper</strong><div class="muted" style="font-size:12px">Change the whole page look</div></div>
+        </div>
+        <div class="wallpaper-options" id="pageWpOptions"></div>
+        <div style="margin-top:10px;display:flex;gap:8px">
+          <button id="resetPageBg" class="secondary">Reset page background</button>
+          <button id="importImage" class="secondary">Use image URL</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <strong>Posts</strong>
+      <div class="muted" style="margin-top:6px;font-size:13px">Your posts appear below. Click edit to change text or wallpaper.</div>
+    </div>
+
+    <div class="posts" id="postsContainer"></div>
+  </div>
+
+  <script>
+    // Simple wallpapers array. These are example images/gradients.
+    const wallpapers = [
+      {id:'g1',type:'gradient',value:'linear-gradient(135deg,#ff9a9e 0%, #fecfef 100%)'},
+      {id:'g2',type:'gradient',value:'linear-gradient(135deg,#a18cd1 0%, #fbc2eb 100%)'},
+      {id:'g3',type:'gradient',value:'linear-gradient(135deg,#89f7fe 0%, #66a6ff 100%)'},
+      {id:'i1',type:'image',value:'https://images.unsplash.com/photo-1503264116251-35a269479413?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=1'},
+      {id:'i2',type:'image',value:'https://images.unsplash.com/photo-1502082553048-f009c37129b9?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=2'},
+      {id:'i3',type:'image',value:'https://images.unsplash.com/photo-1501785888041-af3ef285b470?q=80&w=800&auto=format&fit=crop&ixlib=rb-4.0.3&s=3'}
+    ];
+
+    // DOM refs
+    const postWpOptions = document.getElementById('postWpOptions');
+    const pageWpOptions = document.getElementById('pageWpOptions');
+    const addPostBtn = document.getElementById('addPostBtn');
+    const postText = document.getElementById('postText');
+    const postsContainer = document.getElementById('postsContainer');
+    const countEl = document.getElementById('count');
+    const clearAll = document.getElementById('clearAll');
+    const resetPageBg = document.getElementById('resetPageBg');
+    const importImage = document.getElementById('importImage');
+
+    let selectedPostWp = wallpapers[0].id; // default
+
+    // Simple localStorage keys
+    const LS_POSTS = 'postapp_posts_v1';
+    const LS_PAGE_BG = 'postapp_pagebg_v1';
+
+    // Utility: load from localStorage
+    function savePosts(posts){ localStorage.setItem(LS_POSTS, JSON.stringify(posts)); }
+    function loadPosts(){ try{ return JSON.parse(localStorage.getItem(LS_POSTS)) || []; }catch(e){return []} }
+    function savePageBg(bg){ localStorage.setItem(LS_PAGE_BG, JSON.stringify(bg)); }
+    function loadPageBg(){ try{ return JSON.parse(localStorage.getItem(LS_PAGE_BG)) || null; }catch(e){return null} }
+
+    // Render wallpaper option buttons in a container
+    function renderWpOptions(container, forPost = false){
+      container.innerHTML = '';
+      wallpapers.forEach(wp=>{
+        const btn = document.createElement('div');
+        btn.className = 'wp-item';
+        btn.dataset.id = wp.id;
+        if(wp.type === 'image'){
+          const img = document.createElement('img'); img.src = wp.value; img.alt = 'wp'; btn.appendChild(img);
+        } else {
+          // create a tiny gradient preview
+          btn.style.background = wp.value;
+        }
+        // highlight selected for post editor
+        if(forPost && wp.id === selectedPostWp) btn.classList.add('selected');
+        btn.addEventListener('click', ()=>{
+          if(forPost){
+            selectedPostWp = wp.id; renderWpOptions(postWpOptions, true);
+          } else {
+            // set page bg
+            setPageBg(wp);
+          }
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    // Create a post object and save
+    function addPost(){
+      const text = postText.value.trim();
+      if(!text){ alert('Please type something before adding a post.'); return; }
+      const posts = loadPosts();
+      const id = 'p_' + Date.now();
+      posts.unshift({id, text, wpId: selectedPostWp, created: Date.now()});
+      savePosts(posts);
+      postText.value = '';
+      selectedPostWp = wallpapers[0].id; renderWpOptions(postWpOptions, true);
+      renderPosts();
+    }
+
+    // Render posts to page
+    function renderPosts(){
+      const posts = loadPosts();
+      postsContainer.innerHTML = '';
+      countEl.textContent = posts.length;
+      posts.forEach(p=>{
+        const wp = wallpapers.find(w=>w.id===p.wpId) || wallpapers[0];
+        const div = document.createElement('div');
+        div.className = 'post-card';
+        // set background depending on type
+        if(wp.type === 'image'){
+          div.style.backgroundImage = `url(${wp.value})`;
+          div.style.backgroundSize = 'cover';
+          div.style.backgroundPosition = 'center';
+        } else {
+          div.style.background = wp.value;
+        }
+
+        // content
+        const txt = document.createElement('div'); txt.className='post-text'; txt.textContent = p.text;
+        const actions = document.createElement('div'); actions.className='post-actions';
+
+        const editBtn = document.createElement('button'); editBtn.textContent='Edit'; editBtn.className='secondary';
+        editBtn.addEventListener('click', ()=>editPost(p.id));
+
+        const delBtn = document.createElement('button'); delBtn.textContent='Delete'; delBtn.style.background='rgba(255,255,255,0.14)';
+        delBtn.addEventListener('click', ()=>deletePost(p.id));
+
+        const setPageBtn = document.createElement('button'); setPageBtn.textContent='Set as page wallpaper'; setPageBtn.className='secondary';
+        setPageBtn.addEventListener('click', ()=>{ setPageBg(wp); });
+
+        actions.appendChild(editBtn); actions.appendChild(delBtn); actions.appendChild(setPageBtn);
+
+        div.appendChild(txt);
+        div.appendChild(actions);
+        postsContainer.appendChild(div);
+      });
+    }
+
+    // Edit post: simple prompt-based editing for clarity
+    function editPost(id){
+      const posts = loadPosts();
+      const idx = posts.findIndex(x=>x.id===id); if(idx===-1) return;
+      const p = posts[idx];
+      // Ask for new text
+      const newText = prompt('Edit your post text:', p.text);
+      if(newText === null) return; // cancelled
+      const trimmed = newText.trim();
+      if(!trimmed){ alert('Post text cannot be empty.'); return; }
+      // Choose wallpaper: quick select via id (user-friendly approach)
+      const wpNames = wallpapers.map(w=>`${w.id}: ${w.type}`).join('\n');
+      const newWpId = prompt('Choose wallpaper id for this post (options):\n'+wpNames, p.wpId) || p.wpId;
+      // validate
+      const wpExists = wallpapers.some(w=>w.id===newWpId);
+      posts[idx].text = trimmed;
+      posts[idx].wpId = wpExists ? newWpId : p.wpId;
+      savePosts(posts);
+      renderPosts();
+    }
+
+    function deletePost(id){
+      if(!confirm('Delete this post?')) return;
+      let posts = loadPosts(); posts = posts.filter(p=>p.id!==id); savePosts(posts); renderPosts();
+    }
+
+    // Page background functions
+    function setPageBg(wp){
+      if(wp.type === 'image'){
+        document.body.style.background = `url(${wp.value}) center/cover fixed`;
+      } else {
+        document.body.style.background = wp.value;
+      }
+      savePageBg(wp);
+    }
+    function resetPageBackground(){
+      document.body.style.background = 'linear-gradient(135deg,#f8fafc,#eef2ff)';
+      localStorage.removeItem(LS_PAGE_BG);
+    }
+
+    // Import image URL for page background (prompt for simplicity)
+    function importImageUrl(){
+      const url = prompt('Paste an image URL to use as page wallpaper:');
+      if(!url) return;
+      const custom = {id:'custom_' + Date.now(), type:'image', value:url};
+      wallpapers.unshift(custom); // add to list
+      renderWpOptions(postWpOptions, true);
+      renderWpOptions(pageWpOptions, false);
+      setPageBg(custom);
+    }
+
+    // Clear all posts
+    clearAll.addEventListener('click', ()=>{
+      if(!confirm('Delete ALL posts? This cannot be undone.')) return;
+      localStorage.removeItem(LS_POSTS);
+      renderPosts();
+    });
+
+    // Reset page bg
+    resetPageBg.addEventListener('click', resetPageBackground);
+    importImage.addEventListener('click', importImageUrl);
+
+    // Add post
+    addPostBtn.addEventListener('click', addPost);
+
+    // init
+    function init(){
+      renderWpOptions(postWpOptions, true);
+      renderWpOptions(pageWpOptions, false);
+      renderPosts();
+      // load saved page bg if any
+      const savedBg = loadPageBg(); if(savedBg) setPageBg(savedBg);
+    }
+
+    init();
+  </script>
+</body>
+</html>
